@@ -1,9 +1,6 @@
 # Metro/Hilt Interop
 
-In making NowInAndroid able to switch between Hilt and Metro builds using a Gradle property, 
-I discovered that we could split the solution into 4 parts.
-
-The goal is to:
+The goal of this project is to:
 - Incrementally adopt Metro in a Hilt-based app
 - Allow side-by-side evaluation
 - Support runtime, Compose, and testing scenarios
@@ -12,14 +9,17 @@ The goal is to:
 > ⚠️ This project is experimental and exploratory and thus extremely rough.
 ---
 ## Overview
+In making NowInAndroid able to switch between Hilt and Metro builds using a Gradle property,
+I discovered that we could split the solution into 4 parts that I refer to as `Metrox-hilt`.
 
-Metrox-hilt works by:
+`Metrox-hilt` works by:
 - Introducing parallel *Hilt* and *Metro* source sets
 - Generating Metro graphs automatically during builds and tests
 - Mapping Hilt concepts (components, scopes, entry points) to Metro equivalents
-- Allowing DI selection via a single Gradle property
+  - Allowing DI selection via a single Gradle property
 
-  useMetro=true | false
+        useMetro=true | false
+
 ---
 
 ## Artifacts
