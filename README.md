@@ -1,207 +1,282 @@
-![Now in Android](docs/images/nia-splash.jpg "Now in Android")
+# Metro/Hilt Interop
 
-<a href="https://play.google.com/store/apps/details?id=com.google.samples.apps.nowinandroid"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" height="70"></a>
+In making NowInAndroid able to switch between Hilt and Metro builds using a Gradle property, 
+I discovered that we could split the solution into 4 parts.
 
-Now in Android App
-==================
+The goal is to:
+- Incrementally adopt Metro in a Hilt-based app
+- Allow side-by-side evaluation
+- Support runtime, Compose, and testing scenarios
+- Keep DI usage idiomatic for both systems
 
-**Learn how this app was designed and built in the [design case study](https://goo.gle/nia-figma), [architecture learning journey](docs/ArchitectureLearningJourney.md) and [modularization learning journey](docs/ModularizationLearningJourney.md).**
+> ⚠️ This project is experimental and exploratory and thus extremely rough.
+---
+## Overview
 
-This is the repository for the [Now in Android](https://developer.android.com/series/now-in-android)
-app. It is a **work in progress** 🚧.
+Metrox-hilt works by:
+- Introducing parallel *Hilt* and *Metro* source sets
+- Generating Metro graphs automatically during builds and tests
+- Mapping Hilt concepts (components, scopes, entry points) to Metro equivalents
+- Allowing DI selection via a single Gradle property
 
-**Now in Android** is a fully functional Android app built entirely with Kotlin and Jetpack Compose. It
-follows Android design and development best practices and is intended to be a useful reference
-for developers. As a running app, it's intended to help developers keep up-to-date with the world
-of Android development by providing regular news updates.
+  useMetro=true | false
+---
 
-The app is currently in development. The `prodRelease` variant is [available on the Play Store](https://play.google.com/store/apps/details?id=com.google.samples.apps.nowinandroid).
+## Artifacts
 
-# Features
+### 1. metrox-hilt-gradle
 
-**Now in Android** displays content from the
-[Now in Android](https://developer.android.com/series/now-in-android) series. Users can browse for
-links to recent videos, articles and other content. Users can also follow topics they are interested
-in, and be notified when new content is published which matches interests they are following.
+Gradle configuration and code generation glue.
 
-## Screenshots
+#### Responsibilities
+- Defines the `useMetro` Gradle property
+- Switches between:
+    - Hilt vs Metro plugins
+    - Hilt vs Metro dependencies
+    - Hilt vs Metro source sets
+- Adds an additional manifest source that will later be generated
 
-![Screenshot showing For You screen, Interests screen and Topic detail screen](docs/images/screenshots.png "Screenshot showing For You screen, Interests screen and Topic detail screen")
+#### Code Generation
+- Introduces a `GenerateMetroGraphTask` (Potentially could become a Metro extension maybe?)
+- Behavior:
+    - Any **compile app** task generates a barebones `MetroGraph.kt` in `main`
+    - Any **androidTest** run generates a `MetroGraph.kt` in `androidTest`
+- Generates an `AndroidManifest.xml` that:
+    - Uses `GeneratedMetroAppComponentFactory`
+    - Calls `createGraph<MetroGraph>()`
+    - Injects:
+        - The Application
+        - Every Activity created afterward
 
-# Development Environment
+> ⚠️ Open concern: duplicated work when a `MetroGraph` exists in multiple source sets?
+---
 
-**Now in Android** uses the Gradle build system and can be imported directly into Android Studio (make sure you are using the latest stable version available [here](https://developer.android.com/studio)). 
+### 2. metrox-hilt-runtime
 
-Change the run configuration to `app`.
+Runtime library containing Metro analogs of Hilt components, scopes, and factories.
 
-![image](https://user-images.githubusercontent.com/873212/210559920-ef4a40c5-c8e0-478b-bb00-4879a8cf184a.png)
+#### Component / Scope Mapping
 
-The `demoDebug` and `demoRelease` build variants can be built and run (the `prod` variants use a backend server which is not currently publicly available).
+| Hilt Component | Metro Equivalent |
+|---------------|------------------|
+| SingletonComponent | AppScope / AppGraph |
+| ActivityRetainedComponent | ActivityRetainedScope / ActivityRetainedGraph |
+| ActivityComponent | ActivityScope / ActivityGraph |
+| ViewModelComponent | ViewModelScope / ViewModelGraph |
 
-![image](https://user-images.githubusercontent.com/873212/210560507-44045dc5-b6d5-41ca-9746-f0f7acf22f8e.png)
+**TODO**
+- ViewComponent
+- ViewWithFragmentComponent
 
-Once you're up and running, you can refer to the learning journeys below to get a better
-understanding of which libraries and tools are being used, the reasoning behind the approaches to
-UI, testing, architecture and more, and how all of these different pieces of the project fit
-together to create a complete app.
+#### Runtime Factories
 
-# Architecture
+- ViewModels
+- Fragments
+- Workers
 
-The **Now in Android** app follows the
-[official architecture guidance](https://developer.android.com/topic/architecture) 
-and is described in detail in the
-[architecture learning journey](docs/ArchitectureLearningJourney.md).
+> BroadcastReceivers and Services have not yet been validated.
 
-# Modularization
+#### Optional ViewModel Factory Support
 
-The **Now in Android** app has been fully modularized and you can find the detailed guidance and
-description of the modularization strategy used in
-[modularization learning journey](docs/ModularizationLearningJourney.md).
+Hilt requires a `ViewModelProvider.Factory`, while Metro may not. I currently hardcode this in the 
+JankStatsModule, but I am going to move it to metrox-hilt-runtime and it will look like this:
 
-# Build
+    @Module
+    @InstallIn(ActivityComponent::class)
+    interface OptionalViewModelProviderModule {
+        @BindsOptionalOf
+        fun bindOptionalFoo(): ViewModelProvider.Factory
+    }
+---
 
-The app contains the usual `debug` and `release` build variants. 
+### 3. metrox-hilt-compose
 
-In addition, the `benchmark` variant of `app` is used to test startup performance and generate a
-baseline profile (see below for more information).
+Compose interop helpers.
 
-`app-nia-catalog` is a standalone app that displays the list of components that are stylized for
-**Now in Android**.
+#### injectedViewModel()
 
-The app also uses
-[product flavors](https://developer.android.com/studio/build/build-variants#product-flavors) to
-control where content for the app should be loaded from.
+A wrapper around:
+- `hiltViewModel()`
+- `metroViewModel()`
 
-The `demo` flavor uses static local data to allow immediate building and exploring of the UI.
+This allows switching between:
+- Constructor injection
+- Assisted injection
+- Manual assisted injection
 
-The `prod` flavor makes real network calls to a backend server, providing up-to-date content. At 
-this time, there is not a public backend available.
+Selection is controlled by the `useMetro` Gradle property.
 
-For normal development use the `demoDebug` variant. For UI performance testing use the
-`demoRelease` variant. 
+    val vm: FooViewModel = injectedViewModel()
 
-# Testing
+---
 
-To facilitate testing of components, **Now in Android** uses dependency injection with
-[Hilt](https://developer.android.com/training/dependency-injection/hilt-android).
+### 4. metrox-hilt-testing
 
-Most data layer components are defined as interfaces.
-Then, concrete implementations (with various dependencies) are bound to provide those interfaces to
-other components in the app.
-In tests, **Now in Android** notably does _not_ use any mocking libraries.
-Instead, the production implementations can be replaced with test doubles using Hilt's testing APIs
-(or via manual constructor injection for `ViewModel` tests).
+Testing infrastructure for Metro + Hilt parity.
 
-These test doubles implement the same interface as the production implementations and generally
-provide a simplified (but still realistic) implementation with additional testing hooks.
-This results in less brittle tests that may exercise more production code, instead of just verifying
-specific calls against mocks.
+#### Contents
 
-Examples:
-- In instrumentation tests, a temporary folder is used to store the user's preferences, which is
-  wiped after each test.
-  This allows using the real `DataStore` and exercising all related code, instead of mocking the 
-  flow of data updates.
+- `MetroTestApplication`
+- `InjectedRule`
+- `MetroTest`
+- `MetroTestRunner`
+- `TestAppGraph` / `TestAppScope`
 
-- There are `Test` implementations of each repository, which implement the normal, full repository
-  interface and also provide test-only hooks.
-  `ViewModel` tests use these `Test` repositories, and thus can use the test-only hooks to
-  manipulate the state of the `Test` repository and verify the resulting behavior, instead of
-  checking that specific repository methods were called.
+#### How It Works
 
-To run the tests execute the following gradle tasks: 
+- `MetroTestApplication` exposes the `AppGraph`
+- InjectedRule:
+    - Wraps both `HiltAndroidRule` and `MetroRule`
+    - Switches behavior based on DI mode
+- Tests can run unchanged under either system
 
-- `testDemoDebug` run all local tests against the `demoDebug` variant. Screenshot tests will fail
-(see below for explanation). To avoid this, run `recordRoborazziDemoDebug` prior to running unit tests.
-- `connectedDemoDebugAndroidTest` run all instrumented tests against the `demoDebug` variant. 
+---
 
-> [!NOTE]
-> You should not run `./gradlew test` or `./gradlew connectedAndroidTest` as this will execute 
-tests against _all_ build variants which is both unnecessary and will result in failures as only the
-`demoDebug` variant is supported. No other variants have any tests (although this might change in future). 
+## How to modify a Hilt app using these artifacts
 
-## Screenshot tests
-A screenshot test takes a screenshot of a screen or a UI component within the app, and compares it 
-with a previously recorded screenshot which is known to be rendered correctly. 
+### Hilt Modules
 
-For example, Now in Android has [screenshot tests](https://github.com/android/nowinandroid/blob/main/app/src/testDemo/kotlin/com/google/samples/apps/nowinandroid/ui/NiaAppScreenSizesScreenshotTests.kt)
-to verify that the navigation is displayed correctly on different screen sizes 
-([known correct screenshots](https://github.com/android/nowinandroid/tree/main/app/src/testDemo/screenshots)). 
+Add “@ContributesTo” all Hilt modules matching their scope to Metro analog, e.g.-
 
-Now In Android uses [Roborazzi](https://github.com/takahirom/roborazzi) to run screenshot tests
-of certain screens and UI components. When working with screenshot tests the following gradle tasks are useful:
+    @Module
+    @InstallIn(SingletonComponent::class)
+    @ContributesTo(AppScope::class)  <---
+    internal abstract class FooModule {
+        @Binds
+        abstract fun bindsFoo(impl: FooImpl): Foo
+    }
 
-- `verifyRoborazziDemoDebug` run all screenshot tests, verifying the screenshots against the known
-correct screenshots.
-- `recordRoborazziDemoDebug` record new "known correct" screenshots. Use this command when you have
-made changes to the UI and manually verified that they are rendered correctly. Screenshots will be
-stored in `modulename/src/test/screenshots`.
-- `compareRoborazziDemoDebug` create comparison images between failed tests and the known correct
-images. These can also be found in `modulename/src/test/screenshots`. 
+---
 
-> [!NOTE]
-> **Note on failing screenshot tests**   
-> The known correct screenshots stored in this repository are recorded on CI using Linux. Other
-platforms may (and probably will) generate slightly different images, making the screenshot tests fail. 
-When working on a non-Linux platform, a workaround to this is to run `recordRoborazziDemoDebug` on the
-`main` branch before starting work. After making changes, `verifyRoborazziDemoDebug` will identify only
-legitimate changes. 
+### @HiltAndroidApp Applications (Member Injection)
 
-For more information about screenshot testing 
-[check out this talk](https://www.droidcon.com/2023/11/15/easy-screenshot-testing-with-compose/).
+Add a module either directly above the Application class or put it in the /metro sourceset in same 
+module. (this boilerplate could be a metro extension maybe?)
 
-# UI
-The app was designed using [Material 3 guidelines](https://m3.material.io/). Learn more about the design process and 
-obtain the design files in the [Now in Android Material 3 Case Study](https://goo.gle/nia-figma) (design assets [also available as a PDF](docs/Now-In-Android-Design-File.pdf)).
+    @ContributesTo(AppScope::class)
+    interface FooApplicationModule {
+        @Binds
+        @IntoMap
+        @ClassKey(FooApplication::class)
+        fun bindsFooApplication(injector: MembersInjector<FooApplication>): MembersInjector<Application>
+    }
+    // Place it above your application like this ^
+    class FooApplication : Application { ... }
+---
 
-The Screens and UI elements are built entirely using [Jetpack Compose](https://developer.android.com/jetpack/compose). 
+### @AndroidEntryPoint Activities
 
-The app has two themes: 
+Add a module either directly above the Activity class or put it in the /metro sourceset in same module.
+(this boilerplate could be a metro extension maybe?)
 
-- Dynamic color - uses colors based on the [user's current color theme](https://material.io/blog/announcing-material-you) (if supported)
-- Default theme - uses predefined colors when dynamic color is not supported
+    @ContributesTo(ActivityScope::class)
+    interface FooActivityModule {
+        @Binds
+        @IntoMap
+        @ClassKey(FooActivity::class)
+        fun bindsFooActivity(injector: MembersInjector<FooActivity>): MembersInjector<Activity>
+    }
+    // Place it above your Activity like this ^
+    class FooActivity : Activity() { ... }
 
-Each theme also supports dark mode. 
+And if a ViewModel is somewhere down the chain from this Activity then add these lines to the Activity.
 
-The app uses adaptive layouts to
-[support different screen sizes](https://developer.android.com/guide/topics/large-screens/support-different-screen-sizes).
+    @AndroidEntryPoint
+    class FooActivity : ComponentActivity() {
+        @Inject
+        lateinit var metroViewModelFactory: Optional<ViewModelProvider.Factory>
 
-Find out more about the [UI architecture here](docs/ArchitectureLearningJourney.md#ui-layer).
+        override val defaultViewModelProviderFactory: ViewModelProvider.Factory
+            get() = metroViewModelFactory
+                .getOrDefault(super.defaultViewModelProviderFactory)
+    }
 
-# Performance
+---
 
-## Benchmarks
+### Fragments
 
-Find all tests written using [`Macrobenchmark`](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview)
-in the `benchmarks` module. This module also contains the test to generate the Baseline profile.
+Add a module either directly above the Fragment class or put it in the /metro sourceset in same module.
+(this boilerplate could be a metro extension maybe?)
 
-## Baseline profiles
+    @ContributesTo(AppScope::class)
+    interface FooFragmentModule {
+        @Binds
+        @IntoMap
+        @ClassKey(FooFragment::class)
+        fun bindsFooFragment(injector: MembersInjector<FooFragment>): MembersInjector<Fragment>
+    }
+    // Place it above your Fragment like this ^
+    class FooFragment : Fragment() { ... }
+---
 
-The baseline profile for this app is located at [`app/src/main/baseline-prof.txt`](app/src/main/baseline-prof.txt).
-It contains rules that enable AOT compilation of the critical user path taken during app launch.
-For more information on baseline profiles, read [this document](https://developer.android.com/studio/profile/baselineprofiles).
+### ViewModels
 
-> [!NOTE]
-> The baseline profile needs to be re-generated for release builds that touch code which changes app startup.
+Add these additional Annotations to HiltViewModels
 
-To generate the baseline profile, select the `benchmark` build variant and run the
-`BaselineProfileGenerator` benchmark test on an AOSP Android Emulator.
-Then copy the resulting baseline profile from the emulator to [`app/src/main/baseline-prof.txt`](app/src/main/baseline-prof.txt).
+    @ContributesIntoMap(ViewModelScope::class) <---
+    @ViewModelKey(FooViewModel::class) <---
+    @HiltViewModel
+    class FooViewModel @Inject constructor(
+        private val dep1: Dep1,
+        dep2: Dep2,
+    ) : ViewModel()
 
-## Compose compiler metrics
+- AssistedInjection in ViewModels:
+  - Hilt could struggle to process a Metro ViewModel Factory if it sees one due to a bug Hilt has with generics that Metro annotations would trigger. (https://github.com/google/dagger/issues/4409)
+  - Potentially we would have to move the Metro and Hilt factories out of their ViewModel and put them into their respective hilt/metro sourcesets. (See TopicViewModel.kt)
 
-Run the following command to get and analyse compose compiler metrics:
+- Compose ViewModels: 
+  - swap all calls of `hiltViewModel()` to `injectViewModel()`. This is a wrapper that will use either `metroViewModel` or `hiltViewModel` depending on useMetro Gradle property.
+---
 
-```bash
-./gradlew assembleRelease -PenableComposeCompilerMetrics=true -PenableComposeCompilerReports=true
-```
+### Workers
 
-The reports files will be added to [build/compose-reports](build/compose-reports). The metrics files will also be 
-added to [build/compose-metrics](build/compose-metrics).
+Workers are handled using a `Configuration.Provider` approach to switch between Metro and Hilt.
+This avoids the need for `EntryPointAccessor`.
 
-For more information on Compose compiler metrics, see [this blog post](https://medium.com/androiddevelopers/jetpack-compose-stability-explained-79c10db270c8).
+---
 
-# License
+## Testing
 
-**Now in Android** is distributed under the terms of the Apache License (Version 2.0). See the
-[license](LICENSE) for more information.
+### Instrumentation Tests (/androidTest)
+
+Make the test extend `MetroTest` and then add a module either directly above the Test class or put it in the /metro sourceset in same module.
+(this boilerplate could be a metro extension maybe?)
+
+    @ContributesTo(TestAppScope::class)
+    interface FooTestModule {
+        @Binds
+        @IntoMap
+        @ClassKey(FooTest::class)
+        fun bindsFooTest(
+            instance: MembersInjector<FooTest>
+        ): MembersInjector<MetroTest>
+    }
+    // Place it above your Test like this ^
+    class FooTest : MetroTest { ... } <--- FooTest now extends MetroTest
+---
+
+### Robolectric Tests (/test)
+@HiltAndroidTest Robolectric Tests in /test (TODO)
+I ran out of time, but since we can’t use MetroAppComponentFactory, we would need to make a second TestRunner (`MetroRobolectricTestRunner`?) that instantiates the graphs the same that MetroAppComponentFactory would just for these unit tests.  I think the logic can be shared and that it’s doable.
+And then do the same thing as the above instructions for `androidTest`
+
+## Random “EntryPointAccessors” usages
+These should be able to be replaced with directly accessing things from the given Metro graphs.
+
+---
+
+## Other considerations
+
+- Metro does **not** automatically bridge dependencies like Hilt
+- If `A → B → C`, then `A` must explicitly depend on both `B` and `C`
+- `EntryPointAccessor` usage should generally be replaceable by direct graph access
+
+---
+
+## Final thoughts
+
+This project is:
+- Exploratory
+- Intended to spark discussion
+- It would be nice if these artifacts were to be canonized and supported. It would go far in helping me to convince my guild to migrate to Metro.  
