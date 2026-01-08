@@ -20,9 +20,12 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesTo
 
 @Module
 @InstallIn(SingletonComponent::class)
+@ContributesTo(AppScope::class)
 internal abstract class NotificationsModule {
     @Binds
     abstract fun bindNotifier(

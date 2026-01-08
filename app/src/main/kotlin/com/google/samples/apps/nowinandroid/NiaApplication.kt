@@ -20,10 +20,12 @@ import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.os.StrictMode
 import android.os.StrictMode.ThreadPolicy.Builder
+import androidx.work.Configuration
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.google.samples.apps.nowinandroid.sync.initializers.Sync
 import com.google.samples.apps.nowinandroid.util.ProfileVerifierLogger
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -31,12 +33,17 @@ import javax.inject.Inject
  * [Application] class for NiA
  */
 @HiltAndroidApp
-class NiaApplication : Application(), ImageLoaderFactory {
+class NiaApplication : Application(), ImageLoaderFactory, Configuration.Provider {
     @Inject
-    lateinit var imageLoader: dagger.Lazy<ImageLoader>
+    lateinit var imageLoader: Lazy<ImageLoader>
 
     @Inject
     lateinit var profileVerifierLogger: ProfileVerifierLogger
+
+    @Inject
+    lateinit var injectedConfiguration: Lazy<Configuration>
+    override val workManagerConfiguration: Configuration
+        get() = injectedConfiguration.get()
 
     override fun onCreate() {
         super.onCreate()

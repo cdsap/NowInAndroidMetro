@@ -1,0 +1,36 @@
+hilt_cold_build {
+    git-checkout = {
+        build = "main"
+    }
+    title = "Hilt"
+    tasks = [":app:assembleDemoDebug"]
+    cleanup-tasks = ["clean"]
+    gradle-args = ["--no-build-cache", "--no-configuration-cache", "--no-daemon"]
+    clear-build-cache-before = BUILD
+    clear-configuration-cache-state-before = BUILD
+    clear-project-cache-before = BUILD
+    clear-transform-cache-before = BUILD
+    clear-jars-cache-before = BUILD
+    warm-ups = 1
+    iterations = 10
+    daemon = none
+}
+
+# Cold build (clean + no caches)
+metro_cold_build {
+    git-checkout = {
+        build = "metro"
+    }
+    title = "Metro"
+    tasks = [":app:assembleDemoDebug"]
+    cleanup-tasks = ["clean"]
+    gradle-args = ["--no-build-cache", "--no-configuration-cache", "--no-daemon"]
+    clear-build-cache-before = BUILD
+    clear-configuration-cache-state-before = BUILD
+    clear-project-cache-before = BUILD
+    clear-transform-cache-before = BUILD
+    clear-jars-cache-before = BUILD
+    warm-ups = 1
+    iterations = 10
+    daemon = none
+}

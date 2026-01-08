@@ -1,0 +1,22 @@
+hilt_abi_change {
+    git-checkout = {
+        build = "main"
+    }
+    title = "Hilt ABI Change"
+    tasks = [":app:assembleDemoDebug"]
+    apply-abi-change-to = ["core/data/src/main/kotlin/com/google/samples/apps/nowinandroid/core/data/repository/NewsRepository.kt"]
+    warm-ups = 2
+    iterations = 10
+}
+
+# ABI change (incremental build with API changes)
+metro_abi_change {
+    git-checkout = {
+        build = "metro"
+    }
+    title = "Metro ABI Change"
+    tasks = [":app:assembleDemoDebug"]
+    apply-abi-change-to = ["core/data/src/main/kotlin/com/google/samples/apps/nowinandroid/core/data/repository/NewsRepository.kt"]
+    warm-ups = 2
+    iterations = 10
+}

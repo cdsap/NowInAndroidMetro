@@ -25,6 +25,7 @@ import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
+@ContributesTo(AppScope::class)
 internal interface FlavoredNetworkModule {
 
     @Binds

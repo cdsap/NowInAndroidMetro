@@ -22,7 +22,7 @@ plugins {
     alias(libs.plugins.nowinandroid.android.application.jacoco)
     alias(libs.plugins.nowinandroid.android.application.firebase)
     alias(libs.plugins.nowinandroid.hilt)
-    alias(libs.plugins.google.osslicenses)
+//    alias(libs.plugins.google.osslicenses)
     alias(libs.plugins.baselineprofile)
     alias(libs.plugins.roborazzi)
     alias(libs.plugins.kotlin.serialization)
@@ -33,9 +33,6 @@ android {
         applicationId = "com.google.samples.apps.nowinandroid"
         versionCode = 8
         versionName = "0.1.2" // X.Y.Z; X = Major, Y = minor, Z = Patch level
-
-        // Custom test runner to set up Hilt dependency graph
-        testInstrumentationRunner = "com.google.samples.apps.nowinandroid.core.testing.NiaTestRunner"
     }
 
     buildTypes {
@@ -67,7 +64,15 @@ android {
     namespace = "com.google.samples.apps.nowinandroid"
 }
 
+val useMetro = providers.gradleProperty("useMetro")
+    .map { it.toBoolean() }
+    .getOrElse(false)
+
 dependencies {
+    if (!useMetro) {
+        add("ksp", libs.hilt.compiler)
+        add("kspTest", libs.hilt.compiler)
+    }
     implementation(projects.feature.interests)
     implementation(projects.feature.foryou)
     implementation(projects.feature.bookmarks)
@@ -79,7 +84,11 @@ dependencies {
     implementation(projects.core.ui)
     implementation(projects.core.designsystem)
     implementation(projects.core.data)
+    implementation(projects.core.domain)
+    implementation(projects.core.metro)
     implementation(projects.core.model)
+    implementation(projects.core.network)
+    implementation(projects.core.notifications)
     implementation(projects.core.analytics)
     implementation(projects.sync.work)
 
@@ -98,16 +107,17 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.tracing.ktx)
     implementation(libs.androidx.window.core)
+    implementation(libs.androidx.work.ktx)
+    implementation(libs.hilt.ext.work)
     implementation(libs.kotlinx.coroutines.guava)
     implementation(libs.coil.kt)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.metro.runtime)
 
-    ksp(libs.hilt.compiler)
 
     debugImplementation(libs.androidx.compose.ui.testManifest)
     debugImplementation(projects.uiTestHiltManifest)
 
-    kspTest(libs.hilt.compiler)
 
     testImplementation(projects.core.dataTest)
     testImplementation(projects.core.datastoreTest)
@@ -122,6 +132,7 @@ dependencies {
     testDemoImplementation(projects.core.testing)
 
     androidTestImplementation(projects.core.testing)
+    androidTestImplementation(projects.core.metroTest)
     androidTestImplementation(projects.core.dataTest)
     androidTestImplementation(projects.core.datastoreTest)
     androidTestImplementation(libs.androidx.test.espresso.core)

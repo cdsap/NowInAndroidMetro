@@ -38,7 +38,7 @@ internal fun Project.configureKotlinAndroid(
         compileSdk = 35
 
         defaultConfig {
-            minSdk = 23
+            minSdk = 28
         }
 
         compileOptions {

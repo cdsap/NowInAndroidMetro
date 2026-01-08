@@ -32,6 +32,7 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
+@ContributesTo(AppScope::class)
 abstract class SyncModule {
     @Binds
     internal abstract fun bindsSyncStatusMonitor(

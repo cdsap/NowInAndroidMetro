@@ -19,13 +19,18 @@ package com.google.samples.apps.nowinandroid.ui.interests2pane
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.navigation.toRoute
+import com.google.samples.apps.nowinandroid.core.metro.viewmodel.ViewModelKey
+import com.google.samples.apps.nowinandroid.core.metro.viewmodel.ViewModelScope
 import com.google.samples.apps.nowinandroid.feature.interests.navigation.InterestsRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.zacsweers.metro.ContributesIntoMap
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 
 const val TOPIC_ID_KEY = "selectedTopicId"
 
+@ContributesIntoMap(ViewModelScope::class)
+@ViewModelKey(Interests2PaneViewModel::class)
 @HiltViewModel
 class Interests2PaneViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,

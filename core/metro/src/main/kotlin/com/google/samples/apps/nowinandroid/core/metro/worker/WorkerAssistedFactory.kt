@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 The Android Open Source Project
+ * Copyright 2025 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,17 +14,15 @@
  * limitations under the License.
  */
 
-package com.google.samples.apps.nowinandroid.core.testing
+package com.google.samples.apps.nowinandroid.core.metro.worker
 
-import android.app.Application
 import android.content.Context
-import androidx.test.runner.AndroidJUnitRunner
-import dagger.hilt.android.testing.HiltTestApplication
+import androidx.work.ListenableWorker
+import androidx.work.WorkerParameters
 
 /**
- * A custom runner to set up the instrumented application class for tests.
+ * Interface for assisted factories that create workers.
  */
-class NiaTestRunner : AndroidJUnitRunner() {
-    override fun newApplication(cl: ClassLoader, name: String, context: Context): Application =
-        super.newApplication(cl, HiltTestApplication::class.java.name, context)
+interface WorkerAssistedFactory<T : ListenableWorker> {
+    fun create(appContext: Context, workerParams: WorkerParameters): T
 }

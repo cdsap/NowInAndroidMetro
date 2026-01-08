@@ -23,6 +23,7 @@ import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
+@ContributesTo(AppScope::class)
 internal abstract class NotificationsModule {
     @Binds
     abstract fun bindNotifier(

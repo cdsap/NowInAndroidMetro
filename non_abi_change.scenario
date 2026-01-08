@@ -1,0 +1,23 @@
+hilt_non_abi_change {
+    git-checkout = {
+        build = "main"
+    }
+    title = "Hilt Non-ABI Change"
+    tasks = [":app:assembleDemoDebug"]
+    apply-non-abi-change-to = ["core/data/src/main/kotlin/com/google/samples/apps/nowinandroid/core/data/repository/NewsRepository.kt"]
+    warm-ups = 2
+    iterations = 10
+}
+
+# Non-ABI change (incremental build with implementation changes only)
+metro_non_abi_change {
+    git-checkout = {
+        build = "metro"
+    }
+    title = "Metro Non-ABI Change"
+    tasks = [":app:assembleDemoDebug"]
+    apply-non-abi-change-to = ["core/data/src/main/kotlin/com/google/samples/apps/nowinandroid/core/data/repository/NewsRepository.kt"]
+    gradle-args = ["--no-build-cache", "--no-configuration-cache"]
+    warm-ups = 2
+    iterations = 10
+}

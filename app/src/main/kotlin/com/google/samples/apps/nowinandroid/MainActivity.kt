@@ -16,6 +16,7 @@
 
 package com.google.samples.apps.nowinandroid
 
+import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -28,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -40,17 +42,34 @@ import com.google.samples.apps.nowinandroid.core.data.repository.UserNewsResourc
 import com.google.samples.apps.nowinandroid.core.data.util.NetworkMonitor
 import com.google.samples.apps.nowinandroid.core.data.util.TimeZoneMonitor
 import com.google.samples.apps.nowinandroid.core.designsystem.theme.NiaTheme
+import com.google.samples.apps.nowinandroid.core.metro.activity.ActivityScope
 import com.google.samples.apps.nowinandroid.core.ui.LocalTimeZone
 import com.google.samples.apps.nowinandroid.ui.NiaApp
 import com.google.samples.apps.nowinandroid.ui.rememberNiaAppState
 import com.google.samples.apps.nowinandroid.util.isSystemInDarkTheme
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
+import dev.zacsweers.metro.Binds
+import dev.zacsweers.metro.ClassKey
+import dev.zacsweers.metro.ContributesTo
+import dev.zacsweers.metro.IntoMap
+import dev.zacsweers.metro.MembersInjector
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import java.util.Optional
 import javax.inject.Inject
+import kotlin.jvm.optionals.getOrDefault
+
+@ContributesTo(ActivityScope::class)
+interface MainActivityModule {
+    @Binds
+    @IntoMap
+    @ClassKey(MainActivity::class)
+    fun bindsMainActivity(instance: MembersInjector<MainActivity>): MembersInjector<Activity>
+}
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -59,7 +78,7 @@ class MainActivity : ComponentActivity() {
      * Lazily inject [JankStats], which is used to track jank throughout the app.
      */
     @Inject
-    lateinit var lazyStats: dagger.Lazy<JankStats>
+    lateinit var lazyStats: Lazy<JankStats>
 
     @Inject
     lateinit var networkMonitor: NetworkMonitor
@@ -72,6 +91,13 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var userNewsResourceRepository: UserNewsResourceRepository
+
+    // Conditionally injected only when useMetro=true
+    @Inject
+    lateinit var metroViewModelFactory: Optional<ViewModelProvider.Factory>
+
+    override val defaultViewModelProviderFactory: ViewModelProvider.Factory
+        get() = metroViewModelFactory.getOrDefault(super.defaultViewModelProviderFactory)
 
     private val viewModel: MainActivityViewModel by viewModels()
 
